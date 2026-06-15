@@ -1,6 +1,15 @@
 const Discord = require('discord.js');
 const { MessageActionRow, MessageButton } = require('discord.js');
 
+const DEFAULT_COFFRE_LEVELS = [
+    { rank: 1, capacity: 5000,   price: 0,     image: null },
+    { rank: 2, capacity: 7500,   price: 1000,  image: null },
+    { rank: 3, capacity: 10000,  price: 2500,  image: null },
+    { rank: 4, capacity: 25000,  price: 5000,  image: null },
+    { rank: 5, capacity: 50000,  price: 10000, image: null },
+    { rank: 6, capacity: 200000, price: 20000, image: null },
+];
+
 module.exports = {
     name: "entreprise",
     aliases: ["company", "ent"],
@@ -14,34 +23,42 @@ module.exports = {
         const ent = client.db.get(`ent_${userId}_${guildId}`);
         if (!ent) return message.reply(`Vous n'avez pas d'entreprise. Achetez-en une dans \`${prefix}shop\`.`);
 
-        const employees = client.db.get(`ent_employees_${guildId}`) || [
-            { name: 'Stagiaire', salary: 10,  gain: 5,   duration: 7  },
-            { name: 'Employé',   salary: 30,  gain: 20,  duration: 14 },
-            { name: 'Manager',   salary: 80,  gain: 60,  duration: 30 },
-            { name: 'Directeur', salary: 200, gain: 180, duration: 60 },
-            { name: 'PDG',       salary: 500, gain: 500, duration: 90 },
+        const defaultEmployees = [
+            { name: 'Stagiaire', salary: 100,  gain: 50,   duration: 3  },
+            { name: 'Employé',   salary: 500,  gain: 100,  duration: 3  },
+            { name: 'Manager',   salary: 1000, gain: 200,  duration: 3  },
+            { name: 'Directeur', salary: 1500, gain: 700,  duration: 3  },
+            { name: 'PDG',       salary: 5000, gain: 2000, duration: 3  },
         ];
+        const employees = client.db.get(`ent_employees_${guildId}`) || defaultEmployees;
+
+        const coffreConfig = client.db.get(`ent_coffre_config_${guildId}`) || DEFAULT_COFFRE_LEVELS;
+        const currentCoffreRank = ent.coffreRank || 1;
+        const coffreData = coffreConfig.find(c => c.rank === currentCoffreRank) || coffreConfig[0];
+        const maxCapacity = coffreData.capacity;
 
         const now = Date.now();
         const lastCollect  = ent.lastCollect || ent.createdAt || now;
         const hoursElapsed = Math.floor((now - lastCollect) / 3600000);
         let gainedCoins = 0, totalSalary = 0;
-        const activeEmployees = (ent.hiredEmployees || []).filter(e => e.hiredAt && (now - e.hiredAt) < (e.duration || 14) * 86400000);
+        const activeEmployees = (ent.hiredEmployees || []).filter(e => e.hiredAt && (now - e.hiredAt) < (e.duration || 3) * 86400000);
         for (const emp of activeEmployees) { gainedCoins += (emp.gain || 0) * hoursElapsed; totalSalary += emp.salary || 0; }
 
-        const coffreConfig = client.db.get(`ent_coffre_config_${guildId}`) || [
-            { rank: 1, capacity: 5000,   price: 0     },
-            { rank: 2, capacity: 20000,  price: 2000  },
-            { rank: 3, capacity: 100000, price: 10000 },
-        ];
-        const currentCoffreRank = ent.coffreRank || 1;
-        const coffreData = coffreConfig.find(c => c.rank === currentCoffreRank) || coffreConfig[0];
-        const maxCapacity = coffreData.capacity;
-
         if (gainedCoins > 0) {
-            ent.coffre     = Math.min((ent.coffre || 0) + gainedCoins, maxCapacity);
+            const prevCoffre = ent.coffre || 0;
+            const newCoffre  = Math.min(prevCoffre + gainedCoins, maxCapacity);
+            ent.coffre      = newCoffre;
             ent.lastCollect = now;
             client.db.set(`ent_${userId}_${guildId}`, ent);
+
+            // DM si le coffre est plein
+            if (prevCoffre < maxCapacity && newCoffre >= maxCapacity) {
+                message.author.send({ embeds: [new Discord.MessageEmbed()
+                    .setTitle('🏦 Coffre plein !')
+                    .setDescription(`Le coffre de votre entreprise **${ent.name || 'Mon Entreprise'}** est plein (**${maxCapacity} ${coinEmoji}**) !\nRetretirez l'argent via \`${prefix}entreprise\` → Coffre → Retirer.`)
+                    .setColor('#F1C40F').setFooter(footer).setTimestamp()
+                ]}).catch(() => {});
+            }
         }
 
         const coffre   = ent.coffre || 0;
@@ -55,15 +72,16 @@ module.exports = {
         const embed = new Discord.MessageEmbed()
             .setTitle(`🏢 ${ent.name || 'Mon Entreprise'}`)
             .setColor('#F1C40F').setFooter(footer).setTimestamp()
-            .addField('💰 Coffre', `${coffre} / ${maxCapacity} ${coinEmoji} (Coffre Rank ${currentCoffreRank})`, false)
+            .addField('💰 Coffre', `${coffre} / ${maxCapacity} ${coinEmoji} (Coffre Rank ${currentCoffreRank}/6)`, false)
             .addField('📊 Dépenses', `Salaires totaux : -${totalSalary}/j`, true)
             .addField('⏱️ Gains',    `+${activeEmployees.reduce((a, e) => a + (e.gain||0), 0)}/h`, true)
             .addField(`👥 Employés (${activeEmployees.length})`, empLines, false);
 
+        const nextRankInfo = coffreConfig.find(c => c.rank === currentCoffreRank + 1);
         const row = new MessageActionRow().addComponents(
             new MessageButton().setCustomId('ent_guide').setLabel('📖 Guide').setStyle('SECONDARY'),
             new MessageButton().setCustomId('ent_coffre').setLabel('🏦 Coffre').setStyle('PRIMARY'),
-            new MessageButton().setCustomId('ent_delete').setLabel('🗑️ Fermer l\'entreprise').setStyle('DANGER'),
+            ...(nextRankInfo ? [new MessageButton().setCustomId('ent_upgrade_coffre').setLabel('⬆️ Améliorer le coffre').setStyle('SUCCESS')] : []),
         );
 
         const msg = await message.channel.send({ embeds: [embed], components: [row] });
@@ -77,23 +95,38 @@ module.exports = {
                     .setTitle('📖 Guide Entreprise').setColor('#F1C40F').setFooter(footer)
                     .setDescription(
                         `**Bienvenue dans le système Entreprise !**\n\nUne entreprise génère des ${coinEmoji} automatiquement.\n\n` +
-                        `**Comment ça marche :**\n• Achetez des employés avec \`${prefix}recruter\`\n• Chaque employé génère des ${coinEmoji}/heure\n• Les gains s'accumulent dans votre coffre\n• Retirez l'argent via Coffre\n• Les employés ont une durée de vie (jours)\n\n` +
-                        `**Limites :**\n• Capacité coffre limitée — améliorez-le !\n• Des impôts sont prélevés périodiquement\n\n` +
-                        `**Commandes :** \`${prefix}recruter\` | \`${prefix}licencier\` | \`${prefix}entreprise\``
+                        `**Comment ça marche :**\n• Achetez des employés avec \`${prefix}recruter\`\n• Chaque employé génère des ${coinEmoji}/heure\n• Les gains s'accumulent dans votre coffre\n• Retirez l'argent via Coffre → Retirer\n• Les employés durent **3 jours** par défaut\n\n` +
+                        `**Coffre (6 niveaux) :**\n${coffreConfig.map(c => `• Rank ${c.rank} — ${c.capacity} ${coinEmoji}${c.price > 0 ? ` (${c.price} ${coinEmoji})` : ' (gratuit)'}`).join('\n')}\n\n` +
+                        `**Commandes :** \`${prefix}recruter\` | \`${prefix}licencier\` | \`${prefix}entreprise\` | \`${prefix}entreprisedelete\``
                     )
                 ], ephemeral: true });
             }
 
             if (i.customId === 'ent_coffre') {
                 const updatedEnt = client.db.get(`ent_${userId}_${guildId}`);
-                return i.update({ embeds: [new Discord.MessageEmbed()
+                const curRank    = updatedEnt.coffreRank || 1;
+                const curData    = coffreConfig.find(c => c.rank === curRank) || coffreConfig[0];
+                const nextData   = coffreConfig.find(c => c.rank === curRank + 1);
+
+                const coffreEmbed = new Discord.MessageEmbed()
                     .setTitle(`🏦 Coffre — ${updatedEnt.name || 'Entreprise'}`)
                     .setColor('#F1C40F').setFooter(footer)
-                    .setDescription(`**Coffre Rank ${updatedEnt.coffreRank || 1}**\n${updatedEnt.coffre || 0} / ${maxCapacity} ${coinEmoji}\n\nUtilisez le bouton ci-dessous pour retirer de l'argent.`)
-                ], components: [new MessageActionRow().addComponents(
+                    .setDescription(
+                        `**Coffre Rank ${curRank}/6**\n${updatedEnt.coffre || 0} / ${curData.capacity} ${coinEmoji}\n\n` +
+                        (nextData ? `⬆️ Prochain niveau : Rank ${nextData.rank} — **${nextData.capacity} ${coinEmoji}** max (coût : **${nextData.price} ${coinEmoji}**)` : `✅ Coffre au niveau maximum !`)
+                    );
+                if (curData.image) coffreEmbed.setImage(curData.image);
+
+                const coffreRow = new MessageActionRow().addComponents(
                     new MessageButton().setCustomId('ent_withdraw').setLabel('💸 Retirer').setStyle('SUCCESS'),
-                    new MessageButton().setCustomId('ent_upgrade_coffre').setLabel('⬆️ Améliorer le coffre').setStyle('PRIMARY'),
-                )] });
+                    ...(nextData ? [new MessageButton().setCustomId('ent_upgrade_coffre').setLabel(`⬆️ Améliorer (${nextData.price} ${coinEmoji})`).setStyle('PRIMARY')] : []),
+                    new MessageButton().setCustomId('ent_back').setLabel('↩ Retour').setStyle('SECONDARY'),
+                );
+                return i.update({ embeds: [coffreEmbed], components: [coffreRow] });
+            }
+
+            if (i.customId === 'ent_back') {
+                return i.update({ embeds: [embed], components: [row] });
             }
 
             if (i.customId === 'ent_withdraw') {
@@ -111,27 +144,22 @@ module.exports = {
                 const updatedEnt = client.db.get(`ent_${userId}_${guildId}`);
                 const nextRank   = (updatedEnt.coffreRank || 1) + 1;
                 const nextCoffre = coffreConfig.find(c => c.rank === nextRank);
-                if (!nextCoffre) return i.reply({ content: 'Vous avez déjà le meilleur coffre !', ephemeral: true });
+                if (!nextCoffre) return i.reply({ content: `✅ Vous avez déjà le meilleur coffre (Rank 6) !`, ephemeral: true });
+
                 const hand = client.db.get(`coin_hand_${userId}_${guildId}`) || 0;
-                if (hand < nextCoffre.price) return i.reply({ content: `Pas assez de ${coinEmoji}. Il faut **${nextCoffre.price} ${coinEmoji}** en main.`, ephemeral: true });
+                if (hand < nextCoffre.price) return i.reply({ content: `❌ Il vous faut **${nextCoffre.price} ${coinEmoji}** en main (vous avez **${hand} ${coinEmoji}**).`, ephemeral: true });
+
                 client.db.subtract(`coin_hand_${userId}_${guildId}`, nextCoffre.price);
                 updatedEnt.coffreRank = nextRank;
                 client.db.set(`ent_${userId}_${guildId}`, updatedEnt);
-                return i.reply({ content: `✅ Coffre amélioré au Rank **${nextRank}** (capacité: ${nextCoffre.capacity} ${coinEmoji}) !`, ephemeral: true });
-            }
 
-            if (i.customId === 'ent_delete') {
-                return i.update({ embeds: [new Discord.MessageEmbed().setColor('#ED4245').setDescription('⚠️ Fermer votre entreprise supprime toutes les données. Confirmer ?')], components: [new MessageActionRow().addComponents(
-                    new MessageButton().setCustomId('ent_confirm_delete').setLabel('✅ Confirmer').setStyle('DANGER'),
-                    new MessageButton().setCustomId('ent_cancel_delete').setLabel('❌ Annuler').setStyle('SECONDARY'),
-                )] });
-            }
-            if (i.customId === 'ent_confirm_delete') {
-                client.db.delete(`ent_${userId}_${guildId}`);
-                return i.update({ embeds: [new Discord.MessageEmbed().setColor('#F1C40F').setDescription('✅ Entreprise fermée.')], components: [] });
-            }
-            if (i.customId === 'ent_cancel_delete') {
-                return i.update({ embeds: [embed], components: [row] });
+                const upgradeEmbed = new Discord.MessageEmbed()
+                    .setTitle(`⬆️ Coffre amélioré — Rank ${nextRank}/6`)
+                    .setDescription(`Capacité : **${nextCoffre.capacity} ${coinEmoji}**\n\n${nextRank < 6 ? `Prochain niveau : Rank ${nextRank+1} — **${(coffreConfig.find(c=>c.rank===nextRank+1)||{}).price||'?'} ${coinEmoji}**` : '✅ Niveau maximum atteint !'}`)
+                    .setColor('#57F287').setFooter(footer).setTimestamp();
+                if (nextCoffre.image) upgradeEmbed.setImage(nextCoffre.image);
+
+                return i.reply({ embeds: [upgradeEmbed], ephemeral: true });
             }
         });
         col.on('end', () => { msg.edit({ components: [] }).catch(() => {}); });

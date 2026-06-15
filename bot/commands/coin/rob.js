@@ -13,7 +13,7 @@ module.exports = {
 
         const guildId   = message.guild.id;
         const userId    = message.author.id;
-        const cooldown  = client.db.get(`cooldown_rob_${guildId}`) || 30 * 60 * 1000;
+        const cooldown  = client.db.get(`cooldown_rob_${guildId}`) || 86400000;
         const coinEmoji = client.db.get(`coin_emoji_${guildId}`) || '<:coin:1510618513876717709>';
 
         const lastRob = client.db.get(`rob_last_${userId}_${guildId}`) || 0;

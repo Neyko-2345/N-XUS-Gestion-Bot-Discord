@@ -68,7 +68,7 @@ module.exports = {
         const coinEmoji = client.db.get(`coin_emoji_${guildId}`) || '<:coin:1510618513876717709>';
 
         const teams = client.db.get(`teams_${guildId}`) || [];
-        const team  = teams.find(t => (t.members || []).includes(userId));
+        const team  = teams.find(t => (t.members || []).includes(userId) || t.founder === userId);
         if (!team) return message.reply(`❌ Vous n'êtes dans aucune team. Créez-en une avec \`${prefix}tcreate <nom>\`.`);
 
         const items = client.db.get(`tshop_items_${guildId}`) || DEFAULT_TSHOP;

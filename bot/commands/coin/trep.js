@@ -12,7 +12,7 @@ module.exports = {
         const guildId = message.guild.id;
 
         const teams = client.db.get(`teams_${guildId}`) || [];
-        const team  = teams.find(t => (t.members || []).includes(userId));
+        const team  = teams.find(t => (t.members || []).includes(userId) || t.founder === userId);
         if (!team) return message.reply(`❌ Vous n'êtes dans aucune team.`);
 
         const userRank = (team.ranks?.[userId] || '').toLowerCase();

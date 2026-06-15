@@ -212,12 +212,19 @@ module.exports = {
                 return message.reply(`✅ Panel remis aux paramètres par défaut.`);
             }
             if (!PANEL_FIELDS.includes(field)) return message.reply(`Champ inconnu. Valides : ${PANEL_FIELDS.map(f=>`\`${f}\``).join(', ')}, \`reset\``);
-            if (!value) return message.reply(`Indiquez une valeur pour \`${field}\`.`);
+
+            const panelCfg = client.db.get(`film_panel_config_${guildId}`) || {};
+
+            // "no" → supprimer le champ
+            if (!value || value.toLowerCase() === 'no') {
+                delete panelCfg[field];
+                client.db.set(`film_panel_config_${guildId}`, panelCfg);
+                return message.reply(`✅ \`${field}\` supprimé (remis à la valeur par défaut).`);
+            }
 
             if (field === 'color' && !/^#[0-9A-Fa-f]{6}$/.test(value)) return message.reply(`❌ Format couleur : \`#RRGGBB\` ex: \`#5865F2\``);
             if (['image','thumbnail','footer_icon'].includes(field) && !value.startsWith('http')) return message.reply(`❌ URL invalide — doit commencer par \`http\`.`);
 
-            const panelCfg = client.db.get(`film_panel_config_${guildId}`) || {};
             panelCfg[field] = value;
             client.db.set(`film_panel_config_${guildId}`, panelCfg);
             return message.reply(`✅ \`${field}\` → \`${value.length > 60 ? value.substring(0,60)+'…' : value}\``);

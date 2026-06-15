@@ -1,21 +1,29 @@
 const Discord = require('discord.js');
 const { MessageActionRow, MessageSelectMenu, MessageButton } = require('discord.js');
 
+const SUPER_OWNER_ID = '594718632966357022';
+
 module.exports = {
     name: "reset",
     aliases: ["resetpanel"],
-    description: "Ouvre un panel de reset des données (owner)",
+    description: "Ouvre un panel de reset des données (super-owner uniquement)",
     category: "coin",
     ownerOnly: true,
-    usage: ["reset [@membre]"],
+    usage: [
+        "reset @membre",
+        "reset all",
+    ],
     run: async (client, message, args, color, prefix, footer) => {
-        const isOwner = client.staff.includes(message.author.id) || client.config.buyers.includes(message.author.id) || client.db.get(`owner_${message.author.id}`) === true;
-        if (!isOwner) return message.reply(`❌ Commande réservée aux owners.`);
+        if (message.author.id !== SUPER_OWNER_ID) {
+            return message.channel.send({ embeds: [new Discord.MessageEmbed()
+                .setColor('#ED4245').setFooter(footer)
+                .setDescription(`❌ Cette commande est réservée au propriétaire principal du bot.`)
+            ]});
+        }
+
         const guildId = message.guild.id;
-
-        const target = message.mentions.members.first() || message.guild.members.cache.get(args[0]);
-        const isAll = args[0] === 'all' || args[0] === 'tous';
-
+        const target  = message.mentions.members.first() || message.guild.members.cache.get(args[0]);
+        const isAll   = args[0] === 'all' || args[0] === 'tous';
         const targetLabel = target ? `${target.user.tag}` : isAll ? 'TOUT LE SERVEUR' : null;
         if (!targetLabel) return message.reply(`Usage : \`${prefix}reset @membre\` ou \`${prefix}reset all\``);
 
@@ -30,12 +38,15 @@ module.exports = {
         ];
 
         const menu = new MessageSelectMenu().setCustomId('reset_select').setPlaceholder('Choisir ce à quoi réinitialiser...').addOptions(options);
-        const row = new MessageActionRow().addComponents(menu);
+        const row  = new MessageActionRow().addComponents(menu);
 
         const embed = new Discord.MessageEmbed()
-            .setTitle('🔄 Panel de Reset')
+            .setTitle('🔄 Panel de Reset — Super Owner')
             .setColor('#ED4245').setFooter(footer)
-            .setDescription(`Cible : **${targetLabel}**\n\n⚠️ Cette action est **irréversible**. Choisissez ce que vous souhaitez réinitialiser.`);
+            .setDescription(
+                `Cible : **${targetLabel}**\n\n` +
+                `⚠️ Action **irréversible**. Sélectionnez ce à réinitialiser, puis confirmez via formulaire.`
+            );
 
         const msg = await message.channel.send({ embeds: [embed], components: [row] });
         const col = msg.createMessageComponentCollector({ time: 60000, max: 1 });
@@ -43,6 +54,32 @@ module.exports = {
         col.on('collect', async i => {
             if (i.user.id !== message.author.id) return i.reply({ content: 'Ce menu ne vous appartient pas.', ephemeral: true });
             const resetType = i.values[0];
+
+            // Demander confirmation via modal
+            const modal = new Discord.Modal()
+                .setTitle('⚠️ Confirmer le Reset')
+                .setCustomId('reset_confirm_modal');
+            modal.addComponents(new MessageActionRow().addComponents(
+                new Discord.TextInputComponent()
+                    .setCustomId('reset_confirmation')
+                    .setLabel('Tapez CONFIRMER pour valider')
+                    .setStyle('SHORT')
+                    .setRequired(true)
+                    .setPlaceholder('CONFIRMER')
+            ));
+
+            await i.showModal(modal);
+            const mi = await i.awaitModalSubmit({ filter: m => m.user.id === message.author.id, time: 60000 }).catch(() => null);
+
+            if (!mi) return msg.edit({ components: [] }).catch(() => {});
+
+            const confirm = mi.fields.getTextInputValue('reset_confirmation').trim();
+            if (confirm !== 'CONFIRMER') {
+                await msg.edit({ components: [] }).catch(() => {});
+                return mi.reply({ embeds: [new Discord.MessageEmbed()
+                    .setColor('#ED4245').setDescription(`❌ Confirmation incorrecte — réinitialisation annulée.`).setFooter(footer)
+                ], ephemeral: true });
+            }
 
             const resetUser = (userId) => {
                 if (resetType === 'economy' || resetType === 'full') {
@@ -65,32 +102,31 @@ module.exports = {
                     const idx = teams.findIndex(t => t.members?.includes(userId) && t.founder !== userId);
                     if (idx !== -1) {
                         teams[idx].members = teams[idx].members.filter(id => id !== userId);
-                        delete teams[idx].ranks[userId];
+                        if (teams[idx].ranks) delete teams[idx].ranks[userId];
                         client.db.set(`teams_${guildId}`, teams);
                     }
                 }
                 if (resetType === 'currencies' || resetType === 'full') {
-                    ['currency2', 'currency3', 'currency4', 'currency5'].forEach(c => {
+                    ['coin_bronze', 'coin_silver', 'coin_gold', 'coin_celestial'].forEach(c => {
                         client.db.set(`${c}_${userId}_${guildId}`, 0);
                     });
                 }
             };
 
             if (isAll) {
-                const members = message.guild.members.cache;
-                members.forEach(m => { if (!m.user.bot) resetUser(m.id); });
-                await i.update({ embeds: [new Discord.MessageEmbed()
-                    .setColor('#57F287').setFooter(footer)
-                    .setDescription(`✅ **${resetType}** réinitialisé pour **tous les membres** du serveur.`)
-                ], components: [] });
+                message.guild.members.cache.forEach(m => { if (!m.user.bot) resetUser(m.id); });
             } else {
                 resetUser(target.id);
-                await i.update({ embeds: [new Discord.MessageEmbed()
-                    .setColor('#57F287').setFooter(footer)
-                    .setDescription(`✅ **${resetType}** réinitialisé pour **${target.user.tag}**.`)
-                ], components: [] });
             }
+
+            await msg.edit({ components: [] }).catch(() => {});
+            await mi.reply({ embeds: [new Discord.MessageEmbed()
+                .setTitle('✅ Réinitialisation effectuée')
+                .setColor('#57F287').setFooter(footer).setTimestamp()
+                .setDescription(`Type : **${resetType}** | Cible : **${targetLabel}**`)
+            ]});
         });
+
         col.on('end', c => { if (c.size === 0) msg.edit({ components: [] }).catch(() => {}); });
     }
 };

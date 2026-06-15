@@ -82,9 +82,9 @@ module.exports = {
             new MessageActionRow().addComponents(
                 new Discord.TextInputComponent()
                     .setCustomId('filmadd_lien')
-                    .setLabel('Lien de visionnage + n° épisode (optionnel)')
+                    .setLabel('Lien de visionnage + n° épisode (obligatoire)')
                     .setStyle('SHORT')
-                    .setRequired(false)
+                    .setRequired(true)
                     .setPlaceholder('https://... (épisode 1 par défaut)')
             )
         );

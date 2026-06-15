@@ -18,7 +18,12 @@ function buildPagedEmbed(cmds, prefix, color, footer, title) {
     const chunks = [];
     let current = [];
     cmds.forEach(c => {
-        current.push(`\`${prefix}${c.name}\`\n${c.description || 'Aucune description.'}`);
+        const usageLines = (c.usage || []).map(u => `  \`${prefix}${u}\``).join('\n');
+        const aliasLine  = c.aliases?.length ? `*Alias : ${c.aliases.map(a => `\`${prefix}${a}\``).join(', ')}*` : '';
+        let entry = `**\`${prefix}${c.name}\`** — ${c.description || 'Aucune description.'}`;
+        if (usageLines) entry += `\n${usageLines}`;
+        if (aliasLine)  entry += `\n${aliasLine}`;
+        current.push(entry);
         if (current.length >= ITEMS_PER_PAGE) { chunks.push(current); current = []; }
     });
     if (current.length > 0) chunks.push(current);
