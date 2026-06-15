@@ -7,6 +7,8 @@ module.exports = {
             if (!message || !message.guild || !message.author) return
             if (message.author.bot) return
 
+            console.log(`[DEBUG] Message reçu | auteur: ${message.author.tag} | contenu: "${message.content}" | guild: ${message.guild?.name}`)
+
             if (!client.processedMessages) client.processedMessages = new Set()
             if (client.processedMessages.has(message.id)) return
             client.processedMessages.add(message.id)
