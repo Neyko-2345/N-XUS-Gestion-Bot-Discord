@@ -24,7 +24,7 @@ module.exports = {
         const guildId = message.guild.id;
 
         const coinEmoji  = client.db.get(`coin_emoji_${guildId}`) || '<:coin:1510618513876717709>';
-        const cultMinLvl   = client.db.get(`illegal_cult_min_level_${guildId}`) ?? 1;
+        const cultMinLvl   = client.db.get(`illegal_cult_min_level_${guildId}`) ?? 2;
         const blanchMinLvl = client.db.get(`illegal_blanch_min_level_${guildId}`) ?? 3;
 
         const buildEmbed = () => {

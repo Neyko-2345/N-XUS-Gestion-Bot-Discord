@@ -57,12 +57,13 @@ module.exports = {
         }
 
         if (sub === 'addc') {
-            const [, nom, prix, ...descParts] = args;
-            if (!nom || !prix) return message.reply(`Usage : \`${prefix}items addc <nom> <prix_céleste> [description]\``);
+            // Usage : items addc <emoji> <nom> <prix>
+            const emoji = args[1], nom = args[2], prix = args[3];
+            if (!emoji || !nom || !prix) return message.reply(`Usage : \`${prefix}items addc <emoji> <nom> <prix_céleste>\``);
             const cshopItems = client.db.get(`convertshop_items_${guildId}`) || [];
-            cshopItems.push({ id: uuidv4().substring(0, 6), name: nom, price: parseInt(prix), description: descParts.join(' ') || '' });
+            cshopItems.push({ id: uuidv4().substring(0, 6), emoji, name: nom, price: parseInt(prix) });
             client.db.set(`convertshop_items_${guildId}`, cshopItems);
-            return message.reply(`✅ Item **${nom}** ajouté au ConvertShop.`);
+            return message.reply(`✅ Item ${emoji} **${nom}** ajouté au ConvertShop (${prix} célestes).`);
         }
 
         if (sub === 'removec') {

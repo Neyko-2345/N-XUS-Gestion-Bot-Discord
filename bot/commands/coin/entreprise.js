@@ -67,6 +67,8 @@ module.exports = {
                 client.db.set(`ent_${userId}_${guildId}`, entData);
 
                 if (prevCoffre < maxCap && newCoffre >= maxCap) {
+                    const notifEnabled = client.db.get(`ent_notif_${userId}_${guildId}`) !== false;
+                    if (!notifEnabled) return;
                     const coinChannels = client.db.get(`coin_channels_${guildId}`) || [];
                     const chanMention  = coinChannels.length > 0 ? `<#${coinChannels[0]}>` : 'votre salon coin';
                     message.author.send({ embeds: [new Discord.MessageEmbed()
@@ -159,6 +161,7 @@ module.exports = {
             return new Discord.MessageEmbed()
                 .setTitle('⬆️ Améliorer le coffre')
                 .setColor('#F1C40F').setFooter(footer)
+                .setThumbnail('https://i.postimg.cc/s22RSr8h/0DF46F07-DDC6-4E91-A8CF-2E10A3CB00C2.png')
                 .setDescription(
                     `**Vos coins en main :** ${(client.db.get(`coin_hand_${userId}_${guildId}`) || 0).toLocaleString()} ${coinEmoji}\n\n` +
                     lines + `\n\n` +
@@ -232,7 +235,10 @@ module.exports = {
                         `\`${prefix}recruter\` — Engager un employé\n` +
                         `\`${prefix}licencier\` — Licencier un employé\n` +
                         `\`${prefix}entreprisedelete\` — Supprimer votre entreprise\n` +
-                        `\`${prefix}empedit\` *(owner)* — Modifier les stats des employés`
+                        `\`${prefix}empedit\` *(owner)* — Modifier les stats des employés\n\n` +
+                        `**🔔 Notifications DM :**\n` +
+                        `\`${prefix}entnotif\` — Activer/désactiver les DM coffre plein\n` +
+                        `Statut : ${client.db.get(`ent_notif_${userId}_${guildId}`) !== false ? '✅ Activées' : '❌ Désactivées'}`
                     )
                 ], ephemeral: true });
             }
