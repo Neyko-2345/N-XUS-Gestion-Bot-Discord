@@ -12,7 +12,7 @@ module.exports = {
         const userId = message.author.id;
         const ent = client.db.get(`ent_${userId}_${guildId}`);
         if (!ent) return message.reply(`Vous n'avez pas d'entreprise.`);
-        const active = (ent.hiredEmployees || []).filter(e => e.hiredAt && (Date.now() - e.hiredAt) < (e.duration || 14) * 24 * 3600000);
+        const active = (ent.hiredEmployees || []).filter(e => e.hiredAt && (Date.now() - e.hiredAt) < (e.duration || 3) * 24 * 3600000);
         if (active.length === 0) return message.reply(`Vous n'avez aucun employé actif.`);
 
         const options = active.map((e, idx) => ({

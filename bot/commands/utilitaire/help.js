@@ -7,7 +7,7 @@ const COIN_SUBCATS = [
     { key: 'coin_mine',       label: '⛏️ Mine',            names: ['mine','minerais','sellminerais'] },
     { key: 'coin_shop',       label: '🛒 Shop',            names: ['shop','buy','convertshop'] },
     { key: 'coin_alliance',   label: '⚔️ Alliance/Teams', names: ['tcreate','tdelete','tinfos','tinvite','tkick','tleave','tpromote','tdemote','tdep','twith','tbuy','tshop','tarmy','tarmysend','tattack','ttop','tedit','trep','tguide'] },
-    { key: 'coin_entreprise', label: '🏢 Entreprise',      names: ['entreprise','licencier','recruter'] },
+    { key: 'coin_entreprise', label: '🏢 Entreprise',      names: ['entreprise','licencier','recruter','entreprisedelete','empedit'] },
     { key: 'coin_illegal',    label: '🌿 Illégal',         names: ['mobil','recolt'] },
 ];
 
